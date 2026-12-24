@@ -13,15 +13,29 @@ const X = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><p
 const LOGO = '<svg viewBox="0 0 100 100" width="40" height="40" aria-hidden="true"><path fill="#ff5a4e" d="M50 50V4A46 46 0 1 0 96 50Z"/><path fill="#ffb32e" d="M50 50V15A35 35 0 1 0 85 50Z"/><path fill="#e8327c" d="M50 50V26A24 24 0 1 0 74 50Z"/><circle cx="50" cy="50" r="13" fill="#fff"/></svg>';
 
 // ---------- the model lives in one box that moves from page to page ----------
-const box = document.createElement('div'); box.className = 'box'; box.innerHTML = '<canvas tabindex="0"></canvas><div class="pins"></div>';
+const box = document.createElement('div'); box.className = 'box'; box.innerHTML = '<canvas tabindex="0"></canvas><div class="pins"></div><div class="tags"></div>';
 let M = null, waiting = true; const slow = Q.has('slow'); box.classList.add('flat', 'wait');
 let pins = [], live = true, last = performance.now(), cost8 = 0, seen = 0;
 function frame(n) { const dt = Math.min(0.05, (n - last) / 1000), real = n - last; last = n; if (live && M?.w && !document.hidden) { M.step(slow ? 0.35 : dt); place(); if (!slow && ++seen > 20) { cost8 = cost8 * 0.92 + real * 0.08; if (cost8 > 38 && seen > 60) { M.ease(); seen = 0; cost8 = 0; } } } if (!Q.has('hold')) (slow ? setTimeout(() => frame(performance.now()), 220) : requestAnimationFrame(frame)); }
 window.core = { ui }; if (Q.has('hold')) Object.assign(window.core, { step: (d) => { M.step(d); place(); }, draw: () => draw(), aim: () => aim() });
 new IntersectionObserver((e) => { live = e.at(-1).isIntersecting; }).observe(box);
 new ResizeObserver(() => fit()).observe(box);
-function fit() { if (!M || !box.isConnected) return; const w = box.clientWidth, wide = innerWidth >= 1000 && ui.page === 'home'; const hm = ui.page === 'home' && !ui.tab && !ui.seat && !ui.apart; M.shift = wide && ui.tab ? 205 : 0; M.drop = hm ? Math.round(box.clientHeight * (wide ? 0.13 : 0.09)) : 0; M.size(); void w; aim(); }
-function place() { const seenPins = $$('.pin', box); pins.forEach((p, i) => { const el = seenPins[i]; if (!el) return; const q = M.project(p.at), on = q.on && !M.inside; el.style.visibility = on ? 'visible' : 'hidden'; el.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px)`; }); }
+function fit() { if (!M || !box.isConnected) return; const w = box.clientWidth, wide = innerWidth >= 1000 && ui.page === 'home'; const hm = ui.page === 'home' && !ui.tab && !ui.seat && !ui.apart; M.shift = wide && ui.tab ? 205 : ui.apart && !wide ? -48 : 0; M.drop = hm ? Math.round(box.clientHeight * (wide ? 0.13 : 0.09)) : 0; M.size(); void w; aim(); }
+function place() { const seenPins = $$('.pin', box); pins.forEach((p, i) => { const el = seenPins[i]; if (!el) return; const q = M.project(p.at), on = q.on && !M.inside; el.style.visibility = on ? 'visible' : 'hidden'; el.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px)`; }); name7(); }
+/** Names beside the seven pieces when they are pulled apart. Each line runs to the nearest solid edge, however the model is turned. */
+const EDGE = { crust: [84, 26], upper: [80, 24], club: [69, 12], lower: [51, 7], ring: [84, 4], floor: [46, 0], under: [80, -8] };
+let tags = [];
+function setTags(on) {
+  const el = $('.tags', box); el.innerHTML = on ? `<svg aria-hidden="true">${LAYERS.map((l) => `<path/><circle r="4.5" fill="${l.colour}"/>`).join('')}</svg>${LAYERS.map((l) => `<b>${tt(l)}</b>`).join('')}` : '';
+  tags = on ? $$('b', el).map((b, i) => ({ b, id: LAYERS[i].id, w: b.offsetWidth, path: $$('path', el)[i], dot: $$('circle', el)[i] })) : [];
+}
+function name7() {
+  if (!tags.length) return; const el = $('.tags', box); el.style.opacity = clamp((M.apart - 0.75) / 0.2, 0, 1); if (M.apart < 0.7) return;
+  const spots = tags.map(({ id }) => { const [r, y] = EDGE[id], h = M.L[id].position.y + y; let best = null; for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2, p = [Math.cos(a) * r, h, Math.sin(a) * r]; if (M.cutAway(p)) continue; const q = M.project(p); if (!best || q.x < best.x) best = q; } return best; });
+  const wide = Math.max(...tags.map((g) => g.w)), x = Math.max(wide + 8, Math.min(...spots.map((q) => q.x)) - 30), ys = spots.map((q) => q.y), order = ys.map((_, i) => i).sort((a, b) => ys[a] - ys[b]);
+  for (let k = 1; k < order.length; k++) ys[order[k]] = Math.max(ys[order[k]], ys[order[k - 1]] + 24);
+  tags.forEach((g, i) => { const q = spots[i]; g.b.style.transform = `translate(${(x - g.w).toFixed(1)}px,${ys[i].toFixed(1)}px) translateY(-50%)`; g.path.setAttribute('d', `M${(x + 6).toFixed(1)} ${ys[i].toFixed(1)}L${Math.max(x + 6, q.x).toFixed(1)} ${q.y.toFixed(1)}`); g.dot.setAttribute('cx', Math.max(x + 6, q.x).toFixed(1)); g.dot.setAttribute('cy', q.y.toFixed(1)); });
+}
 function setPins(L) { pins = L; $('.pins', box).innerHTML = L.map((p) => `<button type="button" class="pin ${p.on ? 'on' : ''}" ${p.attr} style="--c:${p.c};--i:${inkOn(p.c)}" aria-label="${esc(p.label)}"><i>${p.text}</i>${p.on ? `<b>${esc(p.label)}</b>` : ''}</button>`).join(''); }
 const placeAt = (p) => { const [x, z] = at(p.f, p.level === 1 ? 32 : 46); return [x, (p.level === 1 ? 0 : 13) + 4.2, z]; };
 const thing = (id) => GATES.find((g) => g.id === id) ?? block(id) ?? PLACES.find((p) => p.id === id) ?? GATES[0];
@@ -46,7 +60,7 @@ function aim() {
   else if (ui.page === 'staff') { wedge = false; depth = 3; const F = flow(ui.staff, shut(), S().sent[ui.staff]); P = F.map((g) => { const [x, z] = at(g.f, 54); return { at: [x, 5, z], text: g.share ? `${g.id} ${g.queue}` : `${g.id}`, label: `${nameOf(g)} ${g.share ? t(`排队 ${g.queue} 分钟`, `${g.queue} minute queue`) : t('已关闭', 'closed')}`, c: !g.share ? '#9aa3c4' : g.queue > 14 ? '#d6402c' : g.queue > 8 ? '#ffb32e' : '#12a594', attr: `data-toggle="${g.id}"` }; }); }
   if (ui.apart && ui.page === 'home' && !ui.tab) { if (!M.apartGoal) M.split(true); } else { M.apartGoal = 0; if (ui.seat) M.sit(block(ui.seat)); else { if (M.inside) M.sit(null); M.wedge(wedge); M.go(depth); } }
   if (ui.page === 'travel' || ui.page === 'stay') { const o = ui.page === 'travel' ? WAYS.find((x) => x.id === ui.way) : HOTELS.find((x) => x.id === ui.hotel), [x, z] = at(o.f, o.d); M.focus(x * 0.62, z * 0.62, 205, 4); M.to.pitch = 0.5; }
-  M.paint(paintAs); if (ui.seat) M.pin.visible = false; M.track(path); if (path && (ui.page === 'travel' || ui.page === 'stay')) { const o = ui.page === 'travel' ? WAYS.find((x) => x.id === ui.way) : HOTELS.find((x) => x.id === ui.hotel), [x, z] = at(o.f, o.d); M.to.x = x * 0.62; M.to.z = z * 0.62; } setPins(P);
+  M.paint(paintAs); if (ui.seat) M.pin.visible = false; M.track(path); if (path && (ui.page === 'travel' || ui.page === 'stay')) { const o = ui.page === 'travel' ? WAYS.find((x) => x.id === ui.way) : HOTELS.find((x) => x.id === ui.hotel), [x, z] = at(o.f, o.d); M.to.x = x * 0.62; M.to.z = z * 0.62; } setPins(P); setTags(ui.apart && ui.page === 'home' && !ui.tab && !ui.seat);
 }
 const near0 = (from, to) => { let d = (to - from) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return from + d; };
 function picked(h) { if (!h) return; if (h.block) { if (ui.page === 'event') { choose(h.block); } else if (ui.page === 'home') { Object.assign(ui, { tab: 'way', to: h.block, apart: false }); draw(); } } else if (h.place && ui.page === 'home') { const p = PLACES.find((x) => x.id === h.place); Object.assign(ui, { tab: 'find', type: p.type, spot: p.id, apart: false }); draw(); } else if (h.hotel) { ui.hotel = h.hotel; if (ui.page !== 'stay') go('stay'); else draw(); } else if (h.spot) { ui.way = 'tube'; if (ui.page !== 'travel') go('travel'); else draw(); } }
