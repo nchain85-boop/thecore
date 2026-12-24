@@ -1,9 +1,13 @@
 // npm run build: runs the tests, bundles both pages into dist/ and stops on any warning or missing file.
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { writeFileSync, cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 execFileSync(process.execPath, ['--test', '--test-reporter=dot', 'tests/rules.test.mjs'], { stdio: 'inherit' });
+// Stamp every file's address with a fingerprint, so a browser never mixes an old file with a new one.
+const mods = readdirSync('js').filter((f) => f.endsWith('.js') && f !== 'app.js'), print = createHash('sha256'); for (const f of [...readdirSync('js').sort().map((x) => `js/${x}`), 'css/app.css', 'css/kit.css']) if (existsSync(f)) print.update(readFileSync(f)); const v = print.digest('hex').slice(0, 8);
+writeFileSync('index.html', readFileSync('index.html', 'utf8').replace(/<script type="importmap">.*?<\/script>/s, `<script type="importmap">${JSON.stringify({ imports: Object.fromEntries(mods.map((f) => [`./js/${f}`, `./js/${f}?v=${v}`])) })}</script>`).replace(/(js\/app\.js|css\/app\.css)\?v=\w+/g, `$1?v=${v}`));
 rmSync('dist', { recursive: true, force: true });
 const r = await build({ entryPoints: ['js/app.js', 'slides/slides.js', 'css/app.css', 'css/slides.css', ...['css/plan.css', 'css/board.css'].filter(existsSync)], outdir: 'dist', outbase: '.', bundle: true, minify: true, format: 'esm', target: 'es2022', external: ['*.woff2'], logLevel: 'warning' });
 if (r.warnings.length) process.exit(1);
