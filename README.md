@@ -18,7 +18,7 @@ Press **干净截图 Clean Screenshot Mode** to hide the controls. Arrow keys or
 
 ## Files
 
-- `js/venue.js`: the building, routes, shows, travel and hotels. `js/model.js`: the 3D model. `js/poster.js`: the drawn posters. `js/app.js`: every page. `vendor/three.js`: Three.js 0.188, cut down to the parts used (MIT, `vendor/THREE-LICENSE`).
+- `js/venue.js`: the building, routes, shows, travel and hotels. `js/model.js`: the 3D scene, camera and show lighting. `js/parts.js`: everything in it, modelled in code. `js/build.js`: the modelling kit. `js/post.js`: contact shadows, bloom and colour. `js/poster.js`: the drawn posters. `js/app.js`: every page. `vendor/three.js`: Three.js 0.188, cut down to the parts used (MIT, `vendor/THREE-LICENSE`).
 - `js/kit.js`, `js/slides-kit.js`: language, saved state and the card layout.
 
 ## Running it
