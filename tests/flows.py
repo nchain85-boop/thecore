@@ -27,5 +27,14 @@ with sync_playwright() as p:
             if not k: e.click('[data-k=tf]'); e.wait_for_timeout(200); r.audit(e, f'{w} wide, {z}, find')
             e.close()
     d = r.page(1440, 900, '?slow&still&lang=en'); d.set_default_timeout(60000); d.wait_for_function('core.M && core.M.w'); d.click('[data-act=lamp]'); r.audit(d, 'desktop, lights down'); d.click('[data-act=lamp]'); d.focus('canvas'); y = d.evaluate('core.M.to.yaw'); d.keyboard.press('ArrowRight'); r.ok('arrow keys turn it', d.evaluate('core.M.to.yaw') > y)
-    s = r.page(900, 1200, 'slides/'); r.ok('five cards', s.locator('.card').count() == 5); s.evaluate("document.querySelector('.clean').click()"); r.ok('clean mode hides the controls', not s.is_visible('.bar') and s.locator('.slot.on').count() == 1); bb = s.locator('.card >> visible=true').bounding_box(); r.ok('card is exactly 3:4', abs(bb['width'] / bb['height'] - .75) < .001)
+    def zoom(way, done):
+        for _ in range(25):
+            if d.evaluate(done): break
+            d.click(f'[data-zoom="{way}"]'); d.wait_for_timeout(500)
+    d.wait_for_timeout(500); zoom('.8', '!!core.M.inside'); r.ok('keep zooming in and you are inside', d.evaluate('core.M.inside.room') and 'You are inside' in T('.word', d)); d.wait_for_timeout(5000)
+    r.ok('walls and roof are shut all round', d.evaluate("core.M.kGoal > 100 && Object.values(core.M.goal).every(x=>x===0)")); r.audit(d, 'desktop, inside')
+    far = d.evaluate("(()=>{let m=0;for(let a=0;a<6.3;a+=.3){core.M.inside.yaw=a;core.M.step(1);core.M.step(1);const c=core.M.cam.position;m=Math.max(m,Math.hypot(c.x,c.z))}return m})()"); r.ok('turning never leaves the building', far < 25)
+    d.click('[data-act=lamp]'); d.wait_for_timeout(400); r.ok('lights down without leaving', d.evaluate('core.M.inside?.room && core.M.showGoal == 1')); d.click('[data-act=lamp]'); zoom('1.25', '!core.M.inside'); d.wait_for_timeout(400); r.ok('zoom out and you are outside', 'Lift the roof off' in T('.word', d) and d.evaluate('core.M.kGoal') == 0)
+    d.wait_for_timeout(3000); zoom('.8', '!!core.M.inside'); d.wait_for_timeout(600); d.click('[data-act=out]'); d.wait_for_timeout(400); r.ok('or use the button', not d.evaluate('!!core.M.inside')); d.click('[data-k=down]'); r.ok('and the layers still lift', 'Upper mantle' in T('.word h1', d))
+    d.close(); s = r.page(900, 1200, 'slides/'); r.ok('five cards', s.locator('.card').count() == 5); s.evaluate("document.querySelector('.clean').click()"); r.ok('clean mode hides the controls', not s.is_visible('.bar') and s.locator('.slot.on').count() == 1); bb = s.locator('.card >> visible=true').bounding_box(); r.ok('card is exactly 3:4', abs(bb['width'] / bb['height'] - .75) < .001)
     r.end()
